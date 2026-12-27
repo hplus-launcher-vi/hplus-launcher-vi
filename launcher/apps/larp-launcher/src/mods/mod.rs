@@ -402,12 +402,6 @@ pub fn clean_stash_dir(root: &Path) -> PathBuf {
     root.join("mods").join(".clean-session-stash")
 }
 
-pub fn local_appdata_mods(local: Option<&Path>) -> Option<PathBuf> {
-    local
-        .filter(|p| p.is_absolute())
-        .map(|l| l.join("larp").join("mods"))
-}
-
 pub fn sha256_file_hex(path: &Path) -> Result<String> {
     clean(path)?;
     let mut f = fs::File::open(path)?;

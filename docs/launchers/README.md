@@ -20,7 +20,7 @@ RTX 40 (Ada) GPUs use `larp`'s built-in 3x–6x DLSS Multi Frame Generation unlo
 
 If you use a third-party `MFGUnlocker.dll` or `winmm.dll` (for example on RTX 20/30 alongside NVIDIA Streamline DLLs in `bin\streamline\`):
 
-1. **Auto-discovery (recommended):** Place `MFGUnlocker.dll` or `winmm.dll` in `Larp\mfg\`, `Larp\bin\mfg\`, or `%LOCALAPPDATA%\larp\mfg-unlocker\`, and enable `LARP_MFG_UNLOCKER=1` (or `F10` -> **MFG Unlocker**).
+1. **Auto-discovery (recommended):** Place `MFGUnlocker.dll` or `winmm.dll` in `Larp\mfg\` or `Larp\bin\mfg\`, and enable `LARP_MFG_UNLOCKER=1` (or `F10` -> **MFG Unlocker**).
 2. **Custom DLL path.** In `env.ini`, set `LARP_MFG_UNLOCKER=1` and `LARP_MFG_UNLOCKER_DLL` to the full path of the DLL.
 
 > [!NOTE]

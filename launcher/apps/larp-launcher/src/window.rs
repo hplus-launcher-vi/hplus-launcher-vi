@@ -1365,7 +1365,7 @@ fn open_window_slot() -> Result<(std::os::windows::io::OwnedHandle, bool)> {
     use std::os::windows::io::{FromRawHandle, OwnedHandle};
     use windows::Win32::System::Threading::CreateMutexW;
     unsafe {
-        let handle = CreateMutexW(None, false, w!("Local\\LarpMoreBetterLauncherGuiV1"))?;
+        let handle = CreateMutexW(None, false, w!("Local\\hplus-launcher-vi-LauncherGuiV1"))?;
         let exists = GetLastError() == ERROR_ALREADY_EXISTS;
         Ok((OwnedHandle::from_raw_handle(handle.0), exists))
     }

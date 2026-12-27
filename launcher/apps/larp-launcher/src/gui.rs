@@ -222,7 +222,7 @@ const PRESET_KEEP: u32 = 2095;
 const ACH_ITEM_BASE: u32 = 2100;
 const CHOICE: u32 = 2700;
 const TEMPLATE: u32 = 3000;
-const RELEASES: &str = "https://github.com/larp-more-better/larp-more-better/releases";
+const RELEASES: &str = "https://github.com/hplus-launcher-vi/hplus-launcher-vi/releases";
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(crate) enum Page {
@@ -464,6 +464,7 @@ pub struct AppState {
     guardrails: Vec<frontier::Guardrail>,
     migration: Option<migrate::MigrationReport>,
     quarantine: Option<migrate::ShaderQuarantineNotice>,
+    /// Isolated GUI smoke fixtures only; installed launchers keep data under `root`.
     local_app_data: Option<PathBuf>,
     inherited_cache_dir: Option<PathBuf>,
     update_notice: Option<String>,
@@ -696,11 +697,7 @@ impl AppState {
         let pipeline = frontier::effective_pipeline(&root, &cfg, &hw);
         let release_running = release.is_some() && launch::check_game_processes(&root).is_err();
         let mut s = Self {
-            local_app_data: if smoke {
-                Some(root.join("fixture-local"))
-            } else {
-                std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
-            },
+            local_app_data: smoke.then(|| root.join("fixture-local")),
             inherited_cache_dir: if smoke {
                 None
             } else {
@@ -2605,11 +2602,14 @@ impl AppState {
         self.cache_bytes = frontier::cache_size_bytes(&self.cache_dir());
     }
     pub(crate) fn is_portable_cache(&self) -> bool {
-        let port = frontier::portable_cache_dir(&self.root, &self.cfg);
-        !self.cfg.meta.cache_dir.trim().is_empty() && self.cache_dir() == port
+        self.cache_dir() == frontier::portable_cache_dir(&self.root, &self.cfg)
     }
     pub fn use_portable_cache(&mut self) -> Result<()> {
-        self.switch_cache_dir(frontier::portable_cache_dir(&self.root, &self.cfg))
+        let port = frontier::portable_cache_dir(&self.root, &self.cfg);
+        if self.cache_dir() == port {
+            return Ok(());
+        }
+        self.switch_cache_dir(port)
     }
     fn switch_cache_dir(&mut self, dst: PathBuf) -> Result<()> {
         self.require_settings_writer()?;
@@ -2965,7 +2965,7 @@ impl AppState {
     }
     pub(crate) fn refresh_mods(&mut self) {
         let inventory =
-            mods::inventory::scan(&self.root, &self.cfg, self.local_app_data.as_deref());
+            mods::inventory::scan(&self.root, &self.cfg);
         self.replace_mod_inventory(inventory);
     }
     pub(crate) fn refresh_achievements(&mut self) {
@@ -3501,11 +3501,10 @@ impl AppState {
                 ensure!(self.writable(), "Read only");
                 launch::ensure_idle(&root)?;
                 let tid = self.title_id();
-                let local = self.local_app_data.clone();
                 self.start("Importing achievements", move |_| {
                     launch::ensure_idle(&root)?;
                     Ok(Job::AchievementsImported(
-                        achievements::import_external_progress(&root, &tid, local.as_deref())?,
+                        achievements::import_external_progress(&root, &tid)?,
                     ))
                 })?;
             }

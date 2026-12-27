@@ -3,9 +3,7 @@
 # <container>~<hash>\v<N>\..., with the game's persistent local storage beside it (<data>\<title_id>\storage).
 # Older builds / forks (including older installations) may also hold legacy un-hashed containers (<container>\.display + blobs),
 # which larp migrates automatically on load. Known places:
-#   %LOCALAPPDATA%\larp\data           larp's default data directory
-#   %LOCALAPPDATA%\larp-launcher\launcher.ini   custom launcher custom data_dir, if set (or LARP_LAUNCHER_DIR)
-#   %LOCALAPPDATA%\<other>\data        any other fork that keeps larp's layout under its own name
+#   launcher.ini in LARP_LAUNCHER_DIR   a custom launcher's custom data_dir, when LARP_LAUNCHER_DIR is set
 #   <install>\data                     packages that keep data beside themselves (portable packages), looked for near this install, on the Desktop, in
 #                                      Downloads and Documents, and beside the game's folder
 #   <this install>\data\<title_id>\save-backups\<time>   the saves an earlier import here replaced
@@ -143,10 +141,8 @@ function Find-LarpSaves([string]$root, [string]$gameDir) {
         $s = Get-SaveSummary (Join-Path $full 'saves')
         if ($s) { $found[$full.ToLowerInvariant()] = [pscustomobject]@{ Path = $full; Build = $build; Count = $s.Count; Modified = $s.Modified } }
     }
-    $local = $env:LOCALAPPDATA
-    # External launchers may keep data outside the install and default search roots.
-    $customLauncherDir = if ($env:LARP_LAUNCHER_DIR) { $env:LARP_LAUNCHER_DIR }
-        elseif ($local) { Join-Path $local 'larp-launcher' }
+    # Explicit external launcher state directory, when set (custom data_dir in its launcher.ini).
+    $customLauncherDir = if ($env:LARP_LAUNCHER_DIR) { $env:LARP_LAUNCHER_DIR } else { $null }
     if ($customLauncherDir) {
         try {
             $customLauncherIni = [IO.Path]::Combine($customLauncherDir, 'launcher.ini')
@@ -162,29 +158,6 @@ function Find-LarpSaves([string]$root, [string]$gameDir) {
             }
         } catch {
             Write-Verbose "Could not read configured launcher data folder: $($_.Exception.Message)"
-        }
-    }
-    if ($local) {
-        & $add (Join-Path $local "larp\data\$SaveTitle") 'larp default folder'
-        foreach ($d in Get-ChildItem -LiteralPath $local -Directory -ErrorAction SilentlyContinue) {
-            $tag = "$($d.Name) (in %LOCALAPPDATA%)"
-            & $add (Join-Path $d.FullName "data\$SaveTitle") $tag
-            & $add (Join-Path $d.FullName $SaveTitle) $tag
-        }
-    }
-    if ($env:USERPROFILE) {
-        $localLow = Join-Path $env:USERPROFILE 'AppData\LocalLow'
-        if (Test-Path -LiteralPath $localLow) {
-            foreach ($d in Get-ChildItem -LiteralPath $localLow -Directory -ErrorAction SilentlyContinue) {
-                & $add (Join-Path $d.FullName "data\$SaveTitle") "$($d.Name) (in LocalLow)"
-                & $add (Join-Path $d.FullName $SaveTitle) "$($d.Name) (in LocalLow)"
-            }
-        }
-    }
-    if ($env:APPDATA -and (Test-Path -LiteralPath $env:APPDATA)) {
-        foreach ($d in Get-ChildItem -LiteralPath $env:APPDATA -Directory -ErrorAction SilentlyContinue) {
-            & $add (Join-Path $d.FullName "data\$SaveTitle") "$($d.Name) (in %APPDATA%)"
-            & $add (Join-Path $d.FullName $SaveTitle) "$($d.Name) (in %APPDATA%)"
         }
     }
     # Packages that keep data beside themselves: a folder up to four down from these that has data\<title_id> or saves\.

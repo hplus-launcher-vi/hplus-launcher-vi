@@ -4,7 +4,7 @@
 use super::{
     ConflictFix, ConflictKind, ConflictSeverity, ModConflict, ModEntry, ModInventory, ModKind,
     ViseStatus, bin_dir, bin_mods, bin_plugins, bin_reshade_presets, bin_scripts, bin_stream,
-    clean_stash_dir, ensure_mods_dirs, local_appdata_mods, measure_path, move_no_replace, pe,
+    clean_stash_dir, ensure_mods_dirs, measure_path, move_no_replace, pe,
     remove_path_safe, root_mods, safe_name, sha256_prefix_12, vise,
 };
 use crate::{atomic, clean, inside, no_link};
@@ -186,9 +186,9 @@ fn scan_pair(
     }
 }
 
-/// Scan `<root>` (and optional `%LOCALAPPDATA%\larp\mods`) to build a complete `ModInventory`
+/// Scan `<root>` to build a complete `ModInventory`
 /// with enabled/disabled states, shadowing, dual-copy detection, and Smart Conflict Guardrails.
-pub fn scan(root: &Path, cfg: &LmbConfig, local_app_data: Option<&Path>) -> ModInventory {
+pub fn scan(root: &Path, cfg: &LmbConfig) -> ModInventory {
     let vise_status = detect_vise_status(root);
     let vise_menu_enabled = vise::find_vise_menu_state(root).map(|(_, on)| on);
     let vise_rollback_version = vise::rollback_available(root);
@@ -469,15 +469,12 @@ pub fn scan(root: &Path, cfg: &LmbConfig, local_app_data: Option<&Path>) -> ModI
         }
     }
 
-    // 6. Native DLLs / ASIs in engine search order: `<root>\mods\`, `bin\mods\`, `%LOCALAPPDATA%\larp\mods\`
+    // 6. Native DLLs / ASIs in engine search order: `<root>\mods\`, `bin\mods\`
     let mut native_owners: BTreeMap<String, String> = BTreeMap::new();
-    let mut native_dirs: Vec<(PathBuf, String)> = vec![
+    let native_dirs: Vec<(PathBuf, String)> = vec![
         (root_mods(root), "mods\\".into()),
         (bin_mods(root), "bin\\mods\\".into()),
     ];
-    if let Some(app_mods) = local_appdata_mods(local_app_data) {
-        native_dirs.push((app_mods, "%LOCALAPPDATA%\\larp\\mods\\".into()));
-    }
     for (dir, label) in native_dirs {
         let mut live_names = BTreeSet::new();
         for entry in read_dir_sorted(&dir) {
@@ -834,7 +831,7 @@ pub fn toggle_mod(root: &Path, entry: &ModEntry) -> Result<bool> {
             )?;
             if entry.enabled { off } else { live }
         }
-        "bin\\" | "mods\\" | "bin\\mods\\" | "%LOCALAPPDATA%\\larp\\mods\\" => {
+        "bin\\" | "mods\\" | "bin\\mods\\" => {
             let parent = entry.path.parent().context("Missing parent directory")?;
             if entry.enabled {
                 parent.join(format!("{}.disabled", entry.name))
@@ -862,16 +859,11 @@ pub fn remove_mod(root: &Path, entry: &ModEntry) -> Result<()> {
         "Use the VISE Master toggle to disable core VISE files"
     );
     clean(&entry.path)?;
-    // Verify containment inside root or %LOCALAPPDATA%\larp\mods
+    // Verify containment inside the install's managed mod directories
     let canon_root = root.canonicalize()?;
     let canon_target = entry.path.canonicalize()?;
-    let in_root = canon_target.starts_with(&canon_root);
-    let in_appdata = std::env::var_os("LOCALAPPDATA")
-        .map(PathBuf::from)
-        .and_then(|l| l.join("larp").join("mods").canonicalize().ok())
-        .is_some_and(|m| canon_target.starts_with(&m));
     ensure!(
-        in_root || in_appdata,
+        canon_target.starts_with(&canon_root),
         "Refusing to delete file outside managed mod directories"
     );
     remove_path_safe(&entry.path)

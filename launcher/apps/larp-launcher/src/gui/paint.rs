@@ -750,7 +750,7 @@ impl AppState {
     }
     fn home(&mut self, p: &mut Painter, x: f32, y: f32) {
         if !self.logo_art {
-            label(p, "Larp More Better", x + 48., y + 210., font::DISPLAY, WHITE);
+            label(p, "hplus-launcher-vi", x + 48., y + 210., font::DISPLAY, WHITE);
             label(p, "Launcher", x + 48., y + 274., font::DISPLAY, PINK);
         }
         self.button(
@@ -1012,7 +1012,7 @@ impl AppState {
     }
     fn setup(&mut self, p: &mut Painter, x: f32, y: f32, n: u8) {
         let left = x + 96.;
-        label(p, "LARP MORE BETTER · SETUP", left, y + 113., font::BODY, PINK);
+        label(p, "HPLUS-LAUNCHER-VI · SETUP", left, y + 113., font::BODY, PINK);
         for i in 0..3 {
             p.rect(
                 Rect::new(left + i as f32 * 83., y + 145., 73., 5.),

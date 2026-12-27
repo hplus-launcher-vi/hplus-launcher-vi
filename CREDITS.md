@@ -6,7 +6,7 @@ This project is a branch from [larp-frontier](https://git.gtahub.st/cuddlyblanke
 
 ## Release chain from `larp-frontier` (`3355eda`) to `v0.6.3`
 
-The larp-more-better repository is a set of larp-frontier changes recorded in a series of commits from the base 3355eda commit.
+The hplus-launcher-vi repository is a set of larp-frontier changes recorded in a series of commits from the base 3355eda commit.
 
 Every tagged release, the full engine source is committed at the root of the repository and the launcher source is at launcher/
 

@@ -84,7 +84,7 @@ fn compare(l: &Legacy, c: &Case) -> Result<()> {
         free: Some(44),
         series_s,
         inherited: overrides(&Ini::decode(expand(&c.shell).as_bytes())?),
-        local: Some(root.join("local")),
+        local: None,
         gpu: discover::Hardware {
             gpu: Some(c.gpu.clone()),
             resolution: c.screen.clone().filter(|s| !s.is_empty()),

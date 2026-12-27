@@ -1107,7 +1107,7 @@ Get-ChildItem env:LARP_* | Where-Object {
     )
 } | ForEach-Object { Remove-Item "env:$($_.Name)" }
 foreach ($k in $keptForDiag.Keys) { Set-Item -LiteralPath "env:$k" -Value $keptForDiag[$k]; Write-Host "diagnostics: $k = $($keptForDiag[$k]) (from the shell)" }
-# Keep a preset cache directory, otherwise select the shared v0.6.0 cache or this install's fallback.
+# Keep a preset cache directory, otherwise use this install's cache-v06 folder.
 $env:LARP_CACHE_DIR = Join-Path $here 'cache-v06'
 if ($presetCacheDir) { $env:LARP_CACHE_DIR = $presetCacheDir }
 if (Test-Path -LiteralPath (Join-Path $bin 'tracks.ps1')) {

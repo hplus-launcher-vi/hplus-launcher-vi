@@ -51,7 +51,7 @@ pub fn issue_url(build: &str, crash: u32) -> Result<String> {
         decode(crash, "unknown")
     );
     let s = format!(
-        "https://github.com/larp-more-better/larp-more-better/issues/new?title={}&body={}",
+        "https://github.com/hplus-launcher-vi/hplus-launcher-vi/issues/new?title={}&body={}",
         utf8_percent_encode(&title, NON_ALPHANUMERIC),
         utf8_percent_encode(&body, NON_ALPHANUMERIC)
     );
@@ -1710,7 +1710,7 @@ fn build_with_redactor(
         settings_diff = Some(legacy_diff);
     }
 
-    let mod_inv = mods::inventory::scan(root, &cfg_mods, None);
+    let mod_inv = mods::inventory::scan(root, &cfg_mods);
     let mut mods_summary = format!(
         "\n[mods]\nvise_state = {}\nvise_version = {}\nclean_launch = {}\nactive_mods = {}\n",
         mod_inv.vise.slug(),

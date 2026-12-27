@@ -144,7 +144,7 @@ Match the **`+0x...`** offset after `dll` to the table below:
 - **Custom bindings ignored:**
   - Put `bindings.ini` beside `options.ini` or set `LARP_BINDINGS_INI` in `env.ini`. `logs\play.log` records the selected file and the paths checked. Use **F10 → Controls** to edit bindings during play.
 - **Pipelines compile on every launch:**
-  - Confirm the log points to the same writable `cache-v06\` folder on each run. The launcher uses `%LOCALAPPDATA%\larp-epoch3-frontier\cache-v06\` or an install-local fallback. Check whether antivirus or a cleanup utility deletes the files after exit.
+  - Confirm the log points to the same writable `cache-v06\` folder on each run. The launcher uses the install-local `cache-v06\` folder. Check whether antivirus or a cleanup utility deletes the files after exit.
 - **Stuck in First-Person View After an Update:**
   - It's a saved setting, not your save file: press **F7** to toggle it back, or set `first_person = off` in `data\<title_id>\settings.ini` (F10 → Picture → *First-person view* also shows its state). An accidental F7 press is the usual cause.
 - **Pixelated / Blocky Shadows (Worse Above 1080p):**

@@ -297,13 +297,7 @@ impl ConfiguredHeap {
     }
 }
 pub fn profile_dir() -> Result<PathBuf> {
-    let root = std::env::var_os(if cfg!(windows) {
-        "LOCALAPPDATA"
-    } else {
-        "HOME"
-    })
-    .context("missing user profile")?;
-    Ok(PathBuf::from(root).join("LarpLauncher/nv-profile"))
+    Ok(crate::state_dir()?.join("nv-profile"))
 }
 impl Record {
     fn path(&self, dir: &Path) -> PathBuf {

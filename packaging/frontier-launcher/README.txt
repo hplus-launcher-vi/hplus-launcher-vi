@@ -1,4 +1,4 @@
-larp-more-better v0.6.0
+hplus-launcher-vi v0.6.0
 Windows x64 runtime for Xbox Series (GDK) titles
 ================================================
 
@@ -80,8 +80,7 @@ DLSS Multi Frame Generation
 With mfg_unlocker = auto, the launcher requests an external unlocker on
 non-RTX-50 cards only for saved 2x or higher DLSS frame generation with
 the Streamline backend and runtime. It looks for winmm.dll or MFGUnlocker.dll
-in bin\mfg and mfg, then in the larp mfg or mfg-unlocker folders
-under LocalAppData. A bin\winmm.dll proxy beside larp.exe is the last candidate.
+in bin\mfg and mfg. A bin\winmm.dll proxy beside larp.exe is the last candidate.
 An explicit LARP_MFG_UNLOCKER_DLL selects a single file in place of the search.
 Empty folders and fallback candidates alone do not trigger a conflict.
 The launcher warns when a selected DLL at another path competes with
@@ -107,11 +106,8 @@ Notes
   on other supported x86-64-v3 CPUs. Override with `LARP_CPU_VARIANT` in
   `env.ini`.
 - Optional plugins (`.dll` / `.asi`) can be placed in `mods\` or `bin\mods\`.
-- Optional external MFG Unlocker DLLs are searched in `bin\mfg\`, `mfg\`, and
-  `%LOCALAPPDATA%\larp\{mfg,mfg-unlocker}\`.
-- Shader cache is stored in `%LOCALAPPDATA%\larp-epoch3-frontier\cache-v06\`,
-  shared across installs, or in this install's own `cache-v06\` when that
-  folder cannot be written or a pack is still moving out of it.
+- Optional external MFG Unlocker DLLs are searched in `bin\mfg\` and `mfg\`.
+- Shader cache is stored in this install's own `cache-v06\` folder.
 - Native HDR is opt-in via the Display tab (`hdr = on`); auto-updates are
   disabled; custom switches can be added as `LARP_KEY=VALUE` in `env.ini`.
 

@@ -51,12 +51,6 @@ function Find-MfgUnlockerDll([string]$BinPath, [string]$ExplicitDll = '') {
         return
     }
     $dirs = @((Join-Path $BinPath 'mfg'), (Join-Path (Split-Path -Parent $BinPath) 'mfg'))
-    if ($env:LOCALAPPDATA) {
-        foreach ($app in 'larp') {
-            $base = Join-Path $env:LOCALAPPDATA $app
-            $dirs += (Join-Path $base 'mfg'), (Join-Path $base 'mfg-unlocker')
-        }
-    }
     foreach ($dir in $dirs) {
         foreach ($name in 'winmm.dll', 'MFGUnlocker.dll') {
             $dll = Join-Path $dir $name

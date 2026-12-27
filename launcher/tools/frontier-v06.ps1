@@ -295,7 +295,6 @@ function Run-Case($case) {
     if ($cores) { $OverridePCores = $cores }
     if ($null -ne $ram) { $OverrideRamMb = $ram }
     $here = Join-Path $scratch $id
-    $env:LOCALAPPDATA = Join-Path $here 'local'
     $bin = Join-Path $here 'bin'
     $dataRoot = $here
     $ini = Join-Path $here 'options.ini'

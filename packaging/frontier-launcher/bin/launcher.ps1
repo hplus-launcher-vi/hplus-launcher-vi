@@ -1312,7 +1312,7 @@ function Test-GraphicsModsFile([string]$path, [string]$rel) {
 }
 # Optional user-supplied local graphics runtime pack, verified by SHA-256 against bin\graphicsmods.sha256.
 $gmUrl = ''
-$gmDownloaded = Join-Path $env:LOCALAPPDATA 'larp\GraphicsRuntime.7z'
+$gmDownloaded = Join-Path $Root 'data\GraphicsRuntime.7z'
 $gmAssetBase = ''
 # A pack path's prefix -> its own archive and what to call it.
 $gmAssets = [ordered]@{
@@ -1417,7 +1417,7 @@ function Install-GraphicsModsFile([string]$rel, [string]$dest) {
         $src = switch ($s[0]) {
             'have' { $s[1] }
             'asset' {
-                $file = Join-Path $env:LOCALAPPDATA "larp\$($s[1][0])"
+                $file = Join-Path $Root "data\$($s[1][0])"
                 if (Test-Path -LiteralPath $file) { $file }
                 elseif ($false) { } else { $null }
             }
@@ -1722,7 +1722,7 @@ function Show-SaveImporter {
     $d.MaximizeBox = $false; $d.MinimizeBox = $false
     $d.BackColor = $Theme.Back; $d.ForeColor = $Theme.Text
     $l = New-Object System.Windows.Forms.Label
-    $l.Text = if ($found.Count) { "Places on this PC with saves, newest first ($($found.Count)). Choose one to see its saves below. Import all replaces this install's saves; Add the ticked saves keeps the rest of yours. Either way yours are kept first in data\$SaveTitle\save-backups, and your game settings stay as they are." } else { 'No other saves found in the usual places (larp''s folders in %LOCALAPPDATA%, packages near this one, on the Desktop, in Downloads and Documents, beside the game). Choose a folder or a zip of saves.' }
+    $l.Text = if ($found.Count) { "Places on this PC with saves, newest first ($($found.Count)). Choose one to see its saves below. Import all replaces this install's saves; Add the ticked saves keeps the rest of yours. Either way yours are kept first in data\$SaveTitle\save-backups, and your game settings stay as they are." } else { 'No other saves found in the usual places (packages near this one, on the Desktop, in Downloads and Documents, beside the game). Choose a folder or a zip of saves.' }
     $l.Location = New-Object System.Drawing.Point(12, 8); $l.Size = New-Object System.Drawing.Size(876, 40)
     $d.Controls.Add($l)
     $lv = New-Object System.Windows.Forms.ListView

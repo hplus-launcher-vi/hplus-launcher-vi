@@ -25,7 +25,7 @@ impl Config {
     /// Loads configuration from the environment.
     pub fn load() -> Result<Self> {
         let env_path = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
-        let cache_dir = env_path("LARP_CACHE_DIR").map_or_else(|| default_dir("cache"), Ok)?;
+        let cache_dir = env_path("LARP_CACHE_DIR").map_or_else(|| default_dir("cache-v07"), Ok)?;
         let data_dir = env_path("LARP_DATA_DIR").map_or_else(|| default_dir("data"), Ok)?;
         Ok(Config { game_dir: env_path("LARP_GAME_DIR"), cache_dir, data_dir })
     }
@@ -88,14 +88,20 @@ pub fn cache_dir_at(dir: &Path) -> Result<PathBuf> {
     Ok(dir)
 }
 
-/// `%LOCALAPPDATA%/larp/<name>` (elsewhere the XDG or home cache).
+/// `<install folder>/<name>`: the folder holding the executable, or its parent
+/// when the executable lives in a `bin` folder.
 fn default_dir(name: &str) -> Result<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .or_else(|| std::env::var_os("XDG_CACHE_HOME"))
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-        .context("cannot determine a user directory; set LARP_CACHE_DIR and LARP_DATA_DIR")?;
-    Ok(base.join("larp").join(name))
+    let exe = std::env::current_exe()
+        .context("cannot determine the larp executable; set LARP_CACHE_DIR and LARP_DATA_DIR")?;
+    let exe_dir = exe
+        .parent()
+        .context("the larp executable has no folder; set LARP_CACHE_DIR and LARP_DATA_DIR")?;
+    let in_bin = exe_dir
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case("bin"));
+    let root = if in_bin { exe_dir.parent().unwrap_or(exe_dir) } else { exe_dir };
+    Ok(root.join(name))
 }
 
 #[cfg(test)]

@@ -1219,7 +1219,8 @@ fn prepare(
             }
         }
 
-        let local_app_data = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+        // Portable installs keep every data folder under the install root, not AppData.
+        let local_app_data: Option<PathBuf> = None;
         let inherited_cache_dir = frontier::inherited_env_cache_dir();
         let local_pack = native.as_ref().and_then(|native| native.local_pack(&cfg));
         let reconciled = if local_pack.is_some() {
@@ -1255,7 +1256,7 @@ fn prepare(
                 .or_insert_with(|| cache_dir.to_string_lossy().into_owned());
         }
         let (mut vars, mut warnings) = frontier::v07_env(root, &cfg, &host)?;
-        let mod_inv = mods::inventory::scan(root, &cfg, host.local.as_deref());
+        let mod_inv = mods::inventory::scan(root, &cfg);
         let clean_launch = cfg.mods.clean_launch;
         let mods_active = mod_inv.mods_active(clean_launch);
         let auto_backup_saves = !clean_launch
@@ -1417,7 +1418,7 @@ fn prepare(
         }
     }
     let screen = hw.selected_resolution(monitor_sel);
-    let mod_inv = mods::inventory::scan(root, &LmbConfig::default(), None);
+    let mod_inv = mods::inventory::scan(root, &LmbConfig::default());
     let mods_active = mod_inv.mods_active(false);
     Ok(LaunchPlan {
         title_id,
@@ -1678,7 +1679,7 @@ fn a_failed_preflight_leaves_the_catalog_carry_for_the_retry() -> Result<()> {
         vendor: Some(0x1002),
         ..Default::default()
     };
-    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    let local: Option<PathBuf> = None;
     let cache = |root: &Path| -> Result<PathBuf> {
         Ok(frontier::resolved_cache_dir(
             root,

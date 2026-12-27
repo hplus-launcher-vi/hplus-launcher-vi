@@ -3,7 +3,7 @@
 
 $UpdateApi = ''
 $UpdateDisabledMessage = 'Auto-updates disabled; check GitHub releases.'
-$HubDir = Join-Path $env:LOCALAPPDATA 'larp-epoch3-frontier'
+$HubDir = Split-Path -Parent $PSScriptRoot
 
 function Test-UpdateApiConfigured([string]$ApiUrl = $UpdateApi) {
     -not [string]::IsNullOrWhiteSpace($ApiUrl)

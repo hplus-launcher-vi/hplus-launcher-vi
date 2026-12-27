@@ -21,12 +21,12 @@ mod winhttp;
 
 /// Primary GitHub Releases API endpoint (all releases; drafts ignored).
 pub const DEFAULT_RELEASE_API: &str =
-    "https://api.github.com/repos/larp-more-better/larp-more-better/releases";
+    "https://api.github.com/repos/hplus-launcher-vi/hplus-launcher-vi/releases";
 /// Optional release mirror for distributor builds.
 pub const DEFAULT_FALLBACK_RELEASE_API: Option<&str> = option_env!("LARP_FALLBACK_RELEASE_API");
 /// Default web releases page used for Release Notes fallback.
 pub const DEFAULT_RELEASES_PAGE: &str =
-    "https://github.com/larp-more-better/larp-more-better/releases";
+    "https://github.com/hplus-launcher-vi/hplus-launcher-vi/releases";
 
 pub const EXTERNAL_UPDATER_VAR: &str = "RECOMPLAUNCHER";
 const MAX_API_BYTES: usize = 4 << 20;
@@ -601,7 +601,7 @@ fn zip_asset_priority(lower_name: &str) -> u8 {
     if lower_name.contains("pdb") || lower_name.contains("symbols") {
         return 0;
     }
-    if lower_name.starts_with("larpmorebetter") || lower_name.starts_with("larp-more-better") {
+    if lower_name.starts_with("hplus-launcher-vi") || lower_name.starts_with("hpluslaunchervi") {
         3
     } else if lower_name.starts_with("lmb") {
         2
@@ -610,7 +610,7 @@ fn zip_asset_priority(lower_name: &str) -> u8 {
     }
 }
 
-/// Split `<base>.zip.<digits>` (e.g. `LarpMoreBetter-v0.7.1.zip.001`) into `(base_zip_name, part_num)`.
+/// Split `<base>.zip.<digits>` (e.g. `hplus-launcher-vi-v0.7.1.zip.001`) into `(base_zip_name, part_num)`.
 fn parse_split_zip_part(name: &str) -> Option<(String, u32)> {
     let (prefix, ext) = name.rsplit_once('.')?;
     if ext.is_empty() || ext.len() > 4 || !ext.bytes().all(|b| b.is_ascii_digit()) {
@@ -3311,7 +3311,7 @@ mod tests {
     fn default_endpoint_targets_github() {
         assert_eq!(
             DEFAULT_RELEASE_API,
-            "https://api.github.com/repos/larp-more-better/larp-more-better/releases"
+            "https://api.github.com/repos/hplus-launcher-vi/hplus-launcher-vi/releases"
         );
     }
 
@@ -3355,16 +3355,16 @@ mod tests {
                 "draft": true,
                 "prerelease": false,
                 "body": "Secret draft",
-                "assets": [{"name": "LarpMoreBetter-v0.8.0-draft.zip", "browser_download_url": "https://example.test/draft.zip"}]
+                "assets": [{"name": "hplus-launcher-vi-v0.8.0-draft.zip", "browser_download_url": "https://example.test/draft.zip"}]
             },
             {
                 "tag_name": "v0.7.0-experimental.2",
                 "draft": false,
                 "prerelease": true,
-                "html_url": "https://github.com/larp-more-better/larp-more-better/releases/tag/v0.7.0-experimental.2",
+                "html_url": "https://github.com/hplus-launcher-vi/hplus-launcher-vi/releases/tag/v0.7.0-experimental.2",
                 "body": "Experimental fixes",
                 "assets": [
-                    {"name": "LarpMoreBetter-v0.7.0-experimental.2.zip", "browser_download_url": "https://example.test/exp2.zip"},
+                    {"name": "hplus-launcher-vi-v0.7.0-experimental.2.zip", "browser_download_url": "https://example.test/exp2.zip"},
                     {"name": "SHA256SUMS.txt", "browser_download_url": "https://example.test/exp2-sums.txt"}
                 ]
             },
@@ -3373,14 +3373,14 @@ mod tests {
                 "draft": false,
                 "prerelease": false,
                 "body": "Stable release",
-                "assets": [{"name": "LarpMoreBetter-v0.7.0.zip", "browser_download_url": "https://example.test/070.zip"}]
+                "assets": [{"name": "hplus-launcher-vi-v0.7.0.zip", "browser_download_url": "https://example.test/070.zip"}]
             },
             {
                 "tag_name": "v0.7.1-experimental",
                 "draft": false,
                 "prerelease": true,
                 "body": "Next experimental",
-                "assets": [{"name": "LarpMoreBetter-v0.7.1-experimental.zip", "browser_download_url": "https://example.test/071exp.zip"}]
+                "assets": [{"name": "hplus-launcher-vi-v0.7.1-experimental.zip", "browser_download_url": "https://example.test/071exp.zip"}]
             }
         ]"#;
         let client = MockHttp {
@@ -3521,14 +3521,14 @@ mod tests {
 
         let full_zip = custom_archive(&[
             (
-                "LarpMoreBetter-v0.7.1/bin/version.json",
+                "hplus-launcher-vi-v0.7.1/bin/version.json",
                 br#"{"version":"v0.7.1"}"#.as_slice(),
             ),
-            ("LarpMoreBetter-v0.7.1/bin/larp.exe", b"new-engine-binary"),
-            ("LarpMoreBetter-v0.7.1/lmb.toml", b"EVIL"),
-            ("LarpMoreBetter-v0.7.1/saves/s1.sav", b"EVIL"),
-            ("LarpMoreBetter-v0.7.1/bin/dlssnr/custom.bin", b"EVIL"),
-            ("LarpMoreBetter-v0.7.1/logs/launcher.log", b"EVIL"),
+            ("hplus-launcher-vi-v0.7.1/bin/larp.exe", b"new-engine-binary"),
+            ("hplus-launcher-vi-v0.7.1/lmb.toml", b"EVIL"),
+            ("hplus-launcher-vi-v0.7.1/saves/s1.sav", b"EVIL"),
+            ("hplus-launcher-vi-v0.7.1/bin/dlssnr/custom.bin", b"EVIL"),
+            ("hplus-launcher-vi-v0.7.1/logs/launcher.log", b"EVIL"),
         ])?;
         let chunk = (full_zip.len() / 3).max(1);
         let p1 = full_zip[..chunk].to_vec();
@@ -3539,10 +3539,10 @@ mod tests {
         let sha_p2 = format!("{:x}", Sha256::digest(&p2));
         let sha_p3 = format!("{:x}", Sha256::digest(&p3));
         let sums_txt = format!(
-            "{sha_full}  LarpMoreBetter-v0.7.1.zip\n\
-             {sha_p1}  LarpMoreBetter-v0.7.1.zip.001\n\
-             {sha_p2}  LarpMoreBetter-v0.7.1.zip.002\n\
-             {sha_p3}  LarpMoreBetter-v0.7.1.zip.003\n"
+            "{sha_full}  hplus-launcher-vi-v0.7.1.zip\n\
+             {sha_p1}  hplus-launcher-vi-v0.7.1.zip.001\n\
+             {sha_p2}  hplus-launcher-vi-v0.7.1.zip.002\n\
+             {sha_p3}  hplus-launcher-vi-v0.7.1.zip.003\n"
         );
 
         // Intentionally return parts out-of-order in JSON to verify numeric part sorting!
@@ -3551,13 +3551,13 @@ mod tests {
                 "tag_name": "v0.7.1",
                 "draft": false,
                 "prerelease": false,
-                "html_url": "https://mirror.example/larp-more-better/larp-more-better/releases/tag/v0.7.1",
+                "html_url": "https://mirror.example/hplus-launcher-vi/hplus-launcher-vi/releases/tag/v0.7.1",
                 "body": "## Highlights\n- Fixed shader stalls\n- Auto updater",
                 "assets": [
-                    {{"name": "LarpMoreBetter-v0.7.1.zip.003", "size": {}, "browser_download_url": "https://mirror.example/dl/p3"}},
-                    {{"name": "LarpMoreBetter-v0.7.1.SHA256SUMS.txt", "browser_download_url": "https://mirror.example/dl/sums"}},
-                    {{"name": "LarpMoreBetter-v0.7.1.zip.001", "size": {}, "browser_download_url": "https://mirror.example/dl/p1"}},
-                    {{"name": "LarpMoreBetter-v0.7.1.zip.002", "size": {}, "browser_download_url": "https://mirror.example/dl/p2"}}
+                    {{"name": "hplus-launcher-vi-v0.7.1.zip.003", "size": {}, "browser_download_url": "https://mirror.example/dl/p3"}},
+                    {{"name": "hplus-launcher-vi-v0.7.1.SHA256SUMS.txt", "browser_download_url": "https://mirror.example/dl/sums"}},
+                    {{"name": "hplus-launcher-vi-v0.7.1.zip.001", "size": {}, "browser_download_url": "https://mirror.example/dl/p1"}},
+                    {{"name": "hplus-launcher-vi-v0.7.1.zip.002", "size": {}, "browser_download_url": "https://mirror.example/dl/p2"}}
                 ]
             }}]"###,
             p3.len(),
@@ -3597,12 +3597,12 @@ mod tests {
         assert_eq!(info.source.as_deref(), Some("mirror.example"));
         assert_eq!(
             info.asset_name.as_deref(),
-            Some("LarpMoreBetter-v0.7.1.zip")
+            Some("hplus-launcher-vi-v0.7.1.zip")
         );
         assert_eq!(info.asset_parts.len(), 3);
-        assert_eq!(info.asset_parts[0].name, "LarpMoreBetter-v0.7.1.zip.001");
-        assert_eq!(info.asset_parts[1].name, "LarpMoreBetter-v0.7.1.zip.002");
-        assert_eq!(info.asset_parts[2].name, "LarpMoreBetter-v0.7.1.zip.003");
+        assert_eq!(info.asset_parts[0].name, "hplus-launcher-vi-v0.7.1.zip.001");
+        assert_eq!(info.asset_parts[1].name, "hplus-launcher-vi-v0.7.1.zip.002");
+        assert_eq!(info.asset_parts[2].name, "hplus-launcher-vi-v0.7.1.zip.003");
         assert_eq!(info.total_bytes, Some(full_zip.len() as u64));
 
         // Tamper part 2 -> MUST abort before extracting anything and clean up temp files!
@@ -3613,10 +3613,10 @@ mod tests {
                 (
                     "https://mirror.example/dl/sums".into(),
                     Ok(format!(
-                        "{sha_full}  LarpMoreBetter-v0.7.1.zip\n\
-                         {sha_p1}  LarpMoreBetter-v0.7.1.zip.001\n\
-                         {sha_p2}  LarpMoreBetter-v0.7.1.zip.002\n\
-                         {sha_p3}  LarpMoreBetter-v0.7.1.zip.003\n"
+                        "{sha_full}  hplus-launcher-vi-v0.7.1.zip\n\
+                         {sha_p1}  hplus-launcher-vi-v0.7.1.zip.001\n\
+                         {sha_p2}  hplus-launcher-vi-v0.7.1.zip.002\n\
+                         {sha_p3}  hplus-launcher-vi-v0.7.1.zip.003\n"
                     )
                     .into_bytes()),
                 ),
@@ -3678,7 +3678,7 @@ mod tests {
             notes: String::new(),
             prerelease: false,
             html_url: None,
-            asset_name: Some("LarpMoreBetter-v0.7.1.zip".into()),
+            asset_name: Some("hplus-launcher-vi-v0.7.1.zip".into()),
             asset_url: Some("https://example.test/release.zip".into()),
             asset_sha256: None,
             asset_parts: vec![],
@@ -3691,7 +3691,7 @@ mod tests {
                 ("https://example.test/release.zip".into(), Ok(zip_bytes)),
                 (
                     "https://example.test/bad-sums.txt".into(),
-                    Ok(b"not-a-valid-sha  LarpMoreBetter-v0.7.1.zip\n".to_vec()),
+                    Ok(b"not-a-valid-sha  hplus-launcher-vi-v0.7.1.zip\n".to_vec()),
                 ),
             ]),
         };
@@ -4095,10 +4095,10 @@ mod tests {
             "tag_name": "v0.7.0-experimental.2",
             "draft": false,
             "prerelease": true,
-            "html_url": "https://github.com/larp-more-better/larp-more-better/releases/tag/v0.7.0-experimental.2",
+            "html_url": "https://github.com/hplus-launcher-vi/hplus-launcher-vi/releases/tag/v0.7.0-experimental.2",
             "body": "- Smoother frame pacing",
             "assets": [
-                {"name": "LarpMoreBetter-v0.7.0-experimental.2.zip", "browser_download_url": "https://example.test/exp2.zip"},
+                {"name": "hplus-launcher-vi-v0.7.0-experimental.2.zip", "browser_download_url": "https://example.test/exp2.zip"},
                 {"name": "SHA256SUMS.txt", "browser_download_url": "https://example.test/sums.txt"}
             ]
         }]"#;
@@ -4147,7 +4147,7 @@ mod tests {
             "draft": false,
             "prerelease": false,
             "assets": [
-                {"name": "LarpMoreBetter-v0.8.3.zip", "browser_download_url": "https://example.test/moonshot.zip"}
+                {"name": "hplus-launcher-vi-v0.8.3.zip", "browser_download_url": "https://example.test/moonshot.zip"}
             ]
         }]"#;
         let client = MockHttp {
@@ -4310,15 +4310,15 @@ mod tests {
         fs::write(root.join("bin/version.json"), br#"{"version":"v0.7.0"}"#)?;
         let zip_bytes = make_zip(&[
             (
-                "LarpMoreBetter-v0.7.1/bin/version.json",
+                "hplus-launcher-vi-v0.7.1/bin/version.json",
                 br#"{"version":"v0.7.1"}"#.as_slice(),
             ),
             (
-                "LarpMoreBetter-v0.7.1/bin/sm86/version.dll",
+                "hplus-launcher-vi-v0.7.1/bin/sm86/version.dll",
                 b"WIPED".as_slice(),
             ),
             (
-                "LarpMoreBetter-v0.7.1/bin/SM86/dlssg_sm86.ini",
+                "hplus-launcher-vi-v0.7.1/bin/SM86/dlssg_sm86.ini",
                 b"WIPED".as_slice(),
             ),
         ])?;
@@ -4361,15 +4361,15 @@ mod tests {
 
         let zip_bytes = make_zip(&[
             (
-                "LarpMoreBetter-v0.7.1/bin/version.json",
+                "hplus-launcher-vi-v0.7.1/bin/version.json",
                 br#"{"version":"v0.7.1"}"#.as_slice(),
             ),
             (
-                "LarpMoreBetter-v0.7.1/mfg/unlocker.dll",
+                "hplus-launcher-vi-v0.7.1/mfg/unlocker.dll",
                 b"WIPED".as_slice(),
             ),
             (
-                "LarpMoreBetter-v0.7.1/bin/mfg/nvngx_dlssg.dll",
+                "hplus-launcher-vi-v0.7.1/bin/mfg/nvngx_dlssg.dll",
                 b"WIPED".as_slice(),
             ),
         ])?;
@@ -4411,19 +4411,19 @@ profile = "ps5-pro"
 
         let zip_bytes = make_zip(&[
             (
-                "LarpMoreBetter-v0.7.1/larp-launcher.exe",
+                "hplus-launcher-vi-v0.7.1/larp-launcher.exe",
                 b"new-launcher-v071".as_slice(),
             ),
             (
-                "LarpMoreBetter-v0.7.1/bin/larp.exe",
+                "hplus-launcher-vi-v0.7.1/bin/larp.exe",
                 b"new-engine-v071".as_slice(),
             ),
             (
-                "LarpMoreBetter-v0.7.1/bin/added_in_v071.bin",
+                "hplus-launcher-vi-v0.7.1/bin/added_in_v071.bin",
                 b"brand-new-file".as_slice(),
             ),
             (
-                "LarpMoreBetter-v0.7.1/bin/version.json",
+                "hplus-launcher-vi-v0.7.1/bin/version.json",
                 br#"{"version":"v0.7.1"}"#.as_slice(),
             ),
         ])?;

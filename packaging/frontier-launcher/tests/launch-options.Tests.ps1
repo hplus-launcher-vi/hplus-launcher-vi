@@ -2358,30 +2358,22 @@ try {
         }
     }
 
-    Test-Case 'Shader cache: the shared cache-v06 folder under LOCALAPPDATA, else this install''s cache-v06; a preset LARP_CACHE_DIR is kept' {
+    Test-Case 'Shader cache: this install''s own cache-v06; a preset LARP_CACHE_DIR is kept' {
         $tracks = Read-ScriptAst 'tracks.ps1'
         $cacheStmt = Get-TestStatement $launch '^\$env:LARP_CACHE_DIR = Join-Path \$here'
         Assert-Equal $true ($cacheStmt.ToString().Contains("'cache-v06'"))
         Assert-Equal $false ($launch.Extent.Text.Contains('cache-w5-experimental'))
         Assert-Equal $false ($tracks.Extent.Text.Contains('cache-w5-experimental'))
+        Assert-Equal $false ($tracks.Extent.Text.Contains('LOCALAPPDATA'))
         . (Get-TestFunction $tracks 'Get-SharedCache')
-        $local = Join-Path $temp 'localappdata'
-        $shared = Join-Path (Join-Path $local 'larp-epoch3-frontier') 'cache-v06'
-        $dir, $why = Get-SharedCache $temp '' $local
-        Assert-Equal $shared $dir
-        Assert-Equal $true ($why.Contains($shared))
-        Assert-Equal 0 @(Get-ChildItem -LiteralPath $shared -Force).Count
         $fallback = Join-Path $temp 'cache-v06'
-        $dir, $why = Get-SharedCache $temp '' ''
+        $dir, $why = Get-SharedCache $temp ''
         Assert-Equal $fallback $dir
         Assert-Equal "this install's own (cache-v06)" $why
         Assert-Equal $true ([IO.File]::ReadAllText((Join-Path $LauncherRoot 'README.txt')).Contains('cache-v06\'))
-        $notAFolder = Join-Path $temp 'localappdata-is-a-file'
-        Set-Content -LiteralPath $notAFolder -Value ''
-        $dir, $why = Get-SharedCache $temp '' $notAFolder
-        Assert-Equal $fallback $dir
+        Assert-Equal $false ([IO.File]::ReadAllText((Join-Path $LauncherRoot 'README.txt')).Contains('LOCALAPPDATA'))
         $preset = Join-Path (Join-Path $temp 'bench-wave') 'cache'
-        $dir, $why = Get-SharedCache $temp $preset $local
+        $dir, $why = Get-SharedCache $temp $preset
         Assert-Equal $preset $dir
         Assert-Equal $true ($why.Contains('kept as it is'))
         Assert-Equal $false (Test-Path -LiteralPath $preset)
@@ -2424,11 +2416,11 @@ try {
         Assert-Equal 0 $script:heapEnv.Count
         Assert-Equal $presetCacheDir $env:LARP_CACHE_DIR
         $presetCacheDir = ''
-        $env:LARP_CACHE_DIR = 'C:\fixture\AppData\Local\larp-epoch3-frontier\cache-v06'
+        $env:LARP_CACHE_DIR = 'C:\fixture\custom-cache'
         . $heapStmt
         Assert-Equal 1 $script:heapEnv.Count
         Assert-Equal '' $script:heapEnv[0]
-        Assert-Equal 'C:\fixture\AppData\Local\larp-epoch3-frontier\cache-v06' $env:LARP_CACHE_DIR
+        Assert-Equal 'C:\fixture\custom-cache' $env:LARP_CACHE_DIR
         Remove-Item env:LARP_CACHE_DIR
     }
 
@@ -2906,9 +2898,8 @@ try {
             $own = Join-Path $install 'cache-v06'
             $w5 = Join-Path $install 'cache-w5-experimental'
             $w5Before = Get-Tree $w5
-            $local = Join-Path $root "local-$tag"
-            $shared, $sharedWhy = Get-SharedCache $install '' $local
-            Assert-Equal (Join-Path (Join-Path $local 'larp-epoch3-frontier') 'cache-v06') $shared
+            $shared = Join-Path $root "shared-$tag"
+            $sharedWhy = "the shared cache folder ($shared)"
             if ($sharedHasScope) { New-Item -ItemType Directory -Force (Join-Path $shared 'shaders') | Out-Null }
             function Move-CacheItem([string]$from, [string]$to) {
                 if ((Split-Path -Leaf $to) -in 'shaders.shard-8.bin', 'shaders') { throw 'the launcher was closed' }
@@ -2936,7 +2927,9 @@ try {
         $install = New-Install 'upgrade-from-v05' $false
         $w5 = Join-Path $install 'cache-w5-experimental'
         $w5Before = Get-Tree $w5
-        $shared, $sharedWhy = Get-SharedCache $install '' (Join-Path $root 'local-upgrade')
+        $shared = Join-Path $root 'shared-upgrade'
+        $sharedWhy = "the shared cache folder ($shared)"
+        New-Item -ItemType Directory -Force $shared | Out-Null
         function Move-LegacyCache([string]$from, [string]$to, [hashtable]$outcome = @{}) { & $realMigrate $from $to $true $outcome }
         $dir, $why = Select-RunCache (Join-Path $install 'cache-v06') $shared $sharedWhy
         Assert-Equal $shared $dir
@@ -2947,7 +2940,7 @@ try {
         $install = New-Install 'no-local' $true
         $own = Join-Path $install 'cache-v06'
         $ownBefore = Get-Tree $own
-        $shared, $sharedWhy = Get-SharedCache $install '' ''
+        $shared, $sharedWhy = Get-SharedCache $install ''
         Assert-Equal $own $shared
         $dir, $why = Select-RunCache $own $shared $sharedWhy
         Assert-Equal $own $dir
@@ -2956,7 +2949,8 @@ try {
 
         $install = New-Install 'game-holds-shared' $true
         $own = Join-Path $install 'cache-v06'
-        $shared, $sharedWhy = Get-SharedCache $install '' (Join-Path $root 'local-busy')
+        $shared = Join-Path $root 'shared-busy'
+        $sharedWhy = "the shared cache folder ($shared)"
         $sharedShaders = Join-Path $shared 'shaders'
         New-Item -ItemType Directory -Force $sharedShaders | Out-Null
         $held = [IO.FileStream]::new((Join-Path $sharedShaders 'shaders.lock'), [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]'ReadWrite, Delete')
@@ -4585,10 +4579,9 @@ try {
         $launcherIni = Join-Path $customLauncherDir 'launcher.ini'
         $iniContents = "cache_dir=must-ignore`ndata_dir=$($data.Replace('\', '\\'))`n"
         [IO.File]::WriteAllText($launcherIni, $iniContents)
-        $oldLocal = $env:LOCALAPPDATA; $oldLauncher = $env:LARP_LAUNCHER_DIR
+        $oldLauncher = $env:LARP_LAUNCHER_DIR
         try {
-            $env:LOCALAPPDATA = $local
-            [Environment]::SetEnvironmentVariable('LARP_LAUNCHER_DIR', $null)
+            [Environment]::SetEnvironmentVariable('LARP_LAUNCHER_DIR', $customLauncherDir)
             $detected = @(Find-LarpSaves $frontier '' | Where-Object Path -eq $title)
             Assert-Equal 1 $detected.Count
             Assert-Equal 'Custom launcher data folder' $detected[0].Build
@@ -4604,7 +4597,6 @@ try {
             $env:LARP_LAUNCHER_DIR = $customLauncher
             Assert-Equal 1 @(Find-LarpSaves $frontier '' | Where-Object Path -eq $title).Count
         } finally {
-            [Environment]::SetEnvironmentVariable('LOCALAPPDATA', $oldLocal)
             [Environment]::SetEnvironmentVariable('LARP_LAUNCHER_DIR', $oldLauncher)
         }
     }
@@ -4879,27 +4871,21 @@ try {
         $proxy = Join-Path $binDir 'winmm.dll'
         $dll = Join-Path $dedicatedDir 'MFGUnlocker.dll'
         $fallback = Join-Path $fallbackDir 'winmm.dll'
-        $savedLocalAppData = $env:LOCALAPPDATA
-        $env:LOCALAPPDATA = Join-Path $root 'LocalAppData'
-        try {
-            [IO.File]::WriteAllText($proxy, '')
-            Assert-Equal $proxy (Find-MfgUnlockerDll $binDir)
-            Assert-Equal $null (Get-MfgUnlockerConflict $binDir (Find-MfgUnlockerDll $binDir))
-            [IO.File]::WriteAllText($dll, '')
-            Assert-Equal $dll (Find-MfgUnlockerDll $binDir)
-            Assert-Equal $true ([bool](Get-MfgUnlockerConflict $binDir (Find-MfgUnlockerDll $binDir)))
-            $sameProxy = Join-Path $dedicatedDir '..\winmm.dll'
-            Assert-Equal $null (Get-MfgUnlockerConflict $binDir (Find-MfgUnlockerDll $binDir $sameProxy))
-            Assert-Equal $null (Find-MfgUnlockerDll $binDir (Join-Path $root 'missing.dll'))
-            Remove-Item -LiteralPath $proxy
-            [IO.File]::WriteAllText($fallback, '')
-            Assert-Equal $dll (Find-MfgUnlockerDll $binDir)
-            Assert-Equal $null (Get-MfgUnlockerConflict $binDir $dll)
-            Remove-Item -LiteralPath $dll, $fallback
-            Assert-Equal $null (Find-MfgUnlockerDll $binDir)
-        } finally {
-            $env:LOCALAPPDATA = $savedLocalAppData
-        }
+        [IO.File]::WriteAllText($proxy, '')
+        Assert-Equal $proxy (Find-MfgUnlockerDll $binDir)
+        Assert-Equal $null (Get-MfgUnlockerConflict $binDir (Find-MfgUnlockerDll $binDir))
+        [IO.File]::WriteAllText($dll, '')
+        Assert-Equal $dll (Find-MfgUnlockerDll $binDir)
+        Assert-Equal $true ([bool](Get-MfgUnlockerConflict $binDir (Find-MfgUnlockerDll $binDir)))
+        $sameProxy = Join-Path $dedicatedDir '..\winmm.dll'
+        Assert-Equal $null (Get-MfgUnlockerConflict $binDir (Find-MfgUnlockerDll $binDir $sameProxy))
+        Assert-Equal $null (Find-MfgUnlockerDll $binDir (Join-Path $root 'missing.dll'))
+        Remove-Item -LiteralPath $proxy
+        [IO.File]::WriteAllText($fallback, '')
+        Assert-Equal $dll (Find-MfgUnlockerDll $binDir)
+        Assert-Equal $null (Get-MfgUnlockerConflict $binDir $dll)
+        Remove-Item -LiteralPath $dll, $fallback
+        Assert-Equal $null (Find-MfgUnlockerDll $binDir)
     }
 
     Test-Case 'the wizard unlock keeps an existing generator and multiplier' {

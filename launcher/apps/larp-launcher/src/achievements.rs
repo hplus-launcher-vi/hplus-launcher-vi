@@ -1370,17 +1370,14 @@ pub fn reset_progress_with_backup(root: &Path, title_id: &str) -> Result<ResetRe
 }
 
 /// Auto-scan and monotonically merge achievement progress from:
-/// 1. Sibling LarpCity `<data>/<title_id>/achievements.txt` (+ sibling installs & runner AppData)
-/// 2. Achievements Enhanced and its legacy AppData folder
-/// 3. `%LOCALAPPDATA%\ViceTrack`
-/// 4. SumoNoir-Achievements data folders + `<root>\mods\`, `<root>\bin\mods\`, and `%LOCALAPPDATA%\larp\mods\`
+/// 1. Sibling LarpCity `<data>/<title_id>/achievements.txt` (+ sibling installs)
+/// 2. `<root>\mods\` and `<root>\bin\mods\` progress files
 ///
 /// Never downgrades existing progress. Persists atomically if any entry was added or upgraded
 /// (or if `achievements.json` does not exist yet and imported entries were merged).
 pub fn import_external_progress(
     root: &Path,
     title_id: &str,
-    local_app_data: Option<&Path>,
 ) -> Result<ImportResult> {
     let id = title_id.trim().to_ascii_uppercase();
     ensure!(
@@ -1391,7 +1388,7 @@ pub fn import_external_progress(
     let (mut store, had_json_before) = load_store_json_only(root, &id)?;
     let had_platinum_before = store.is_unlocked(PLATINUM_ID);
 
-    let candidates = collect_import_sources(root, &id, local_app_data);
+    let candidates = collect_import_sources(root, &id);
     let mut seen = BTreeSet::new();
     // Avoid importing our own achievements.json as an external source
     if let Ok(own_json) = store_path(root, &id)
@@ -1461,7 +1458,6 @@ pub fn import_external_progress(
 fn collect_import_sources(
     root: &Path,
     title_id: &str,
-    local_app_data: Option<&Path>,
 ) -> Vec<(String, PathBuf)> {
     let mut out = Vec::new();
 
@@ -1491,84 +1487,11 @@ fn collect_import_sources(
         }
     }
 
-    // 1c. %LOCALAPPDATA% sibling runner data folders
-    if let Some(local) = local_app_data {
-        for sub in [
-            "larp",
-            "larp-more-better",
-            "LarpMoreBetter",
-            "larp-epoch3-frontier",
-        ] {
-            for fname in ["achievements.json", "achievements.txt"] {
-                let cand = local.join(sub).join(format!("data/{title_id}/{fname}"));
-                if cand.is_file() {
-                    out.push((format!("AppData ({sub})"), cand));
-                }
-            }
-        }
-
-        // 2. Enhanced progress, including installations that still use the old folder name.
-        let (old_enhanced, old_sumonoir) = legacy_appdata_progress_dirs(local);
-        if let Some(dir) = old_enhanced {
-            scan_external_mod_dir(&dir, "Achievements Enhanced", 2, &mut out);
-        }
-        scan_external_mod_dir(
-            &local.join("Achievements Enhanced"),
-            "Achievements Enhanced",
-            2,
-            &mut out,
-        );
-
-        // 3. %LOCALAPPDATA%\ViceTrack
-        scan_external_mod_dir(&local.join("ViceTrack"), "ViceTrack", 2, &mut out);
-
-        // 4a. SumoNoir-Achievements & community AppData folders
-        for (dir_name, label) in [
-            ("SumoNoir-Achievements", "SumoNoir"),
-            ("SumoNoir Achievements", "SumoNoir"),
-            ("SumoNoir", "SumoNoir"),
-            ("Meritline", "Meritline"),
-            ("local-achievements", "Local Achievements"),
-        ] {
-            scan_external_mod_dir(&local.join(dir_name), label, 2, &mut out);
-        }
-
-        if let Some(dir) = old_sumonoir {
-            scan_external_mod_dir(&dir, "SumoNoir", 2, &mut out);
-        }
-
-        // 4b. %LOCALAPPDATA%\larp\mods\ sibling files
-        scan_mods_progress_dir(&local.join("larp").join("mods"), "AppData mods", &mut out);
-    }
-
-    // 4c. <root>\mods\ and <root>\bin\mods\ sibling files
+    // 2. <root>\mods\ and <root>\bin\mods\ sibling files
     scan_mods_progress_dir(&root.join("mods"), "mods folder", &mut out);
     scan_mods_progress_dir(&root.join("bin").join("mods"), "bin\\mods folder", &mut out);
 
     out
-}
-
-/// Match legacy AppData folder names by fingerprint so existing installs still import.
-fn legacy_appdata_progress_dirs(local: &Path) -> (Option<PathBuf>, Option<PathBuf>) {
-    let mut enhanced = None;
-    let mut sumonoir = None;
-    if let Ok(entries) = fs::read_dir(local) {
-        let mut entries: Vec<_> = entries.flatten().collect();
-        entries.sort_by_key(|entry| entry.file_name());
-        for entry in entries {
-            if !entry.file_type().is_ok_and(|ty| ty.is_dir()) {
-                continue;
-            }
-            let name = entry.file_name().to_string_lossy().to_ascii_lowercase();
-            let fingerprint = fnv1a_64_update(FNV1A_64_OFFSET_BASIS, name.as_bytes());
-            match fingerprint {
-                0x7556_45f9_01af_0078 => enhanced = Some(entry.path()),
-                0x4d4c_2d0b_f9a7_573e => sumonoir = Some(entry.path()),
-                _ => {}
-            }
-        }
-    }
-    (enhanced, sumonoir)
 }
 
 fn scan_external_mod_dir(
@@ -2020,7 +1943,6 @@ mod tests {
     fn importer_merges_all_sources_monotonically_without_downgrade() -> Result<()> {
         let dir = tempfile::tempdir()?;
         let root = dir.path().join("lmb");
-        let local = dir.path().join("localappdata");
         let tid = "2053159A";
         fs::create_dir_all(root.join(format!("data/{tid}")))?;
 
@@ -2037,49 +1959,26 @@ mod tests {
             "1\t100\n14\t30\n15\t55\n",
         )?;
 
-        // Source 2: Enhanced progress in AppData.
-        let enhanced = local.join("Achievements Enhanced");
-        fs::create_dir_all(&enhanced)?;
-        fs::write(
-            enhanced.join("progress.txt"),
-            "# id percent unlocked_unix\n2 100 1797494400\n15 90 0\n",
-        )?;
-
-        // Source 3: %LOCALAPPDATA%\ViceTrack
-        let vicetrack = local.join("ViceTrack");
-        fs::create_dir_all(&vicetrack)?;
-        fs::write(
-            vicetrack.join("achievements.json"),
-            r#"{"achievements":[{"id":3,"percentComplete":100,"unlockedAt":1797500000},{"id":14,"percent":25}]}"#,
-        )?;
-
-        // Source 4: SumoNoir folder + <root>\mods\ sibling
-        let sumonoir = local.join("SumoNoir-Achievements");
-        fs::create_dir_all(&sumonoir)?;
-        fs::write(sumonoir.join("achievements.txt"), "4 100 1797510000\n")?;
+        // Source 2: <root>\mods\ sibling file
         fs::create_dir_all(root.join("mods"))?;
         fs::write(
             root.join("mods/meritline-achievements.json"),
             r#"{"5": 100}"#,
         )?;
 
-        let res = import_external_progress(&root, tid, Some(&local))?;
-        assert!(res.imported_new >= 5);
-        assert!(res.sources_matched.len() >= 4);
+        let res = import_external_progress(&root, tid)?;
+        assert!(res.imported_new >= 3);
+        assert!(res.sources_matched.len() >= 2);
 
         let after = load_store(&root, tid)?;
         assert_eq!(after.percent(1), 100);
-        assert_eq!(after.percent(2), 100);
-        assert_eq!(after.entry(2).unwrap().unlocked_at, Some(1_797_494_400));
-        assert_eq!(after.percent(3), 100);
-        assert_eq!(after.percent(4), 100);
         assert_eq!(after.percent(5), 100);
-        assert_eq!(after.percent(14), 80); // monotonic: kept 80%, not downgraded to 30% or 25%
-        assert_eq!(after.percent(15), 90); // upgraded from 55% to 90%
+        assert_eq!(after.percent(14), 80); // monotonic: kept 80%, not downgraded to 30%
+        assert_eq!(after.percent(15), 55);
         assert!(after.seeded_quiet_import);
 
         // Re-running import is idempotent
-        let res2 = import_external_progress(&root, tid, Some(&local))?;
+        let res2 = import_external_progress(&root, tid)?;
         assert_eq!(res2.total_changed(), 0);
 
         // Fresh install in isolated parent with only sibling data/<title_id>/achievements.txt
@@ -2090,7 +1989,7 @@ mod tests {
             fresh_root.join(format!("data/{tid}/achievements.txt")),
             "1\t100\n13\t42\n",
         )?;
-        let fresh_res = import_external_progress(&fresh_root, tid, None)?;
+        let fresh_res = import_external_progress(&fresh_root, tid)?;
         assert_eq!(fresh_res.imported_new, 2);
         assert!(
             fresh_root

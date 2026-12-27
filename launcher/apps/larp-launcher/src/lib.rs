@@ -17,14 +17,11 @@ pub fn nonce() -> String {
     )
 }
 pub mod frontier;
+/// Launcher state lives inside the install folder (`<launcher folder>/data/launcher`).
 pub fn state_dir() -> Result<PathBuf> {
-    let base = std::env::var_os("LOCALAPPDATA")
-        .or_else(|| std::env::var_os("XDG_STATE_HOME"))
-        .map(PathBuf::from)
-        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")))
-        .context("local state directory")?;
-    ensure!(base.is_absolute());
-    Ok(base.join("LarpLauncher"))
+    let exe = std::env::current_exe().context("launcher executable")?;
+    let dir = exe.parent().context("launcher folder")?;
+    Ok(dir.join("data").join("launcher"))
 }
 fn no_cache(p: &Path) -> Result<()> {
     ensure!(

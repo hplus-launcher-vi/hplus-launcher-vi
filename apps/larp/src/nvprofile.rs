@@ -263,12 +263,17 @@ fn check_fixed_drive(drive: char) -> Result<()> {
     Ok(())
 }
 
-fn dxcache_dir(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+fn dxcache_dir(var: impl Fn(&str) -> Option<OsString>, exe: Option<&Path>) -> Option<PathBuf> {
     if var("LARP_CACHE_DIR").is_some() {
         return None;
     }
-    let local = PathBuf::from(var("LOCALAPPDATA").filter(|v| !v.is_empty())?);
-    Some(local.join("larp-epoch3-frontier").join("cache-v06").join("dxcache"))
+    let exe_dir = exe?.parent()?;
+    let in_bin = exe_dir
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.eq_ignore_ascii_case("bin"));
+    let root = if in_bin { exe_dir.parent()? } else { exe_dir };
+    Some(root.join("cache-v07").join("dxcache"))
 }
 
 fn prepare_dxcache_dir(path: &Path) -> Result<String> {
@@ -765,7 +770,8 @@ fn prepare_extra_settings(
         return (None, Vec::new());
     }
 
-    let dxcache = match dxcache_dir(&var) {
+    let exe = std::env::current_exe().ok();
+    let dxcache = match dxcache_dir(&var, exe.as_deref()) {
         Some(dir) => match prepare_dir(&dir) {
             Ok(path) => Some(path),
             Err(e) => {
@@ -774,7 +780,7 @@ fn prepare_extra_settings(
             }
         },
         None => {
-            println!("NVIDIA DXCache: left as it is (LARP_CACHE_DIR is set, or there is no LOCALAPPDATA)");
+            println!("NVIDIA DXCache: left as it is (LARP_CACHE_DIR is set, or the larp executable folder could not be resolved)");
             None
         }
     };
@@ -1535,26 +1541,29 @@ mod tests {
 
     #[test]
     fn a_cache_folder_set_for_the_run_leaves_the_drivers_disk_cache_alone() {
-        let local = [("LOCALAPPDATA", r"C:\fixture\AppData\Local")];
+        let exe = Path::new("D:/Install/larp.exe");
         assert_eq!(
-            dxcache_dir(env(&local)),
-            Some(PathBuf::from(r"C:\fixture\AppData\Local").join("larp-epoch3-frontier").join("cache-v06").join("dxcache"))
+            dxcache_dir(env(&[]), Some(exe)),
+            Some(PathBuf::from("D:/Install/cache-v07").join("dxcache"))
         );
-        let bench = [("LOCALAPPDATA", r"C:\fixture\AppData\Local"), ("LARP_CACHE_DIR", r"D:\bench\cache")];
-        assert_eq!(dxcache_dir(env(&bench)), None);
-        assert_eq!(dxcache_dir(env(&[("LARP_CACHE_DIR", "")])), None);
-        assert_eq!(dxcache_dir(env(&[])), None);
-        assert_eq!(dxcache_dir(env(&[("LOCALAPPDATA", "")])), None);
+        let hosted = Path::new("D:/Install/bin/larp.exe");
+        assert_eq!(
+            dxcache_dir(env(&[]), Some(hosted)),
+            Some(PathBuf::from("D:/Install/cache-v07").join("dxcache"))
+        );
+        let bench = [("LARP_CACHE_DIR", r"D:\bench\cache")];
+        assert_eq!(dxcache_dir(env(&bench), Some(exe)), None);
+        assert_eq!(dxcache_dir(env(&[("LARP_CACHE_DIR", "")]), Some(exe)), None);
+        assert_eq!(dxcache_dir(env(&[]), None), None);
     }
 
     #[test]
     fn heap_only_never_prepares_or_writes_disk_cache_settings() {
-        let local = [("LOCALAPPDATA", r"C:\fixture\AppData\Local")];
         let settings = [
             (SHADER_DISK_CACHE_MAX_SIZE_SETTING, DEFAULT_DXCACHE_MB),
             (0x0005_F543, 2),
         ];
-        let (path, dwords) = prepare_extra_settings(true, &settings, env(&local), |_| {
+        let (path, dwords) = prepare_extra_settings(true, &settings, env(&[]), |_| {
             panic!("heap-only must not prepare the DXCache directory");
         });
         assert_eq!(path, None);
@@ -1581,7 +1590,7 @@ mod tests {
         assert!(refusal.contains(r"D:\bench\cache") && refusal.contains("--force"), "{refusal}");
         assert_eq!(remove_refusal(env(&bench), true), None);
         assert_eq!(remove_refusal(env(&[("LARP_CACHE_DIR", "")]), false), None);
-        assert_eq!(remove_refusal(env(&[("LOCALAPPDATA", r"C:\fixture\AppData\Local")]), false), None);
+        assert_eq!(remove_refusal(env(&[]), false), None);
     }
 
     #[test]
@@ -1616,7 +1625,7 @@ mod tests {
             r"C:\",
             r"relative\dxcache",
             r"C:dxcache",
-            r"%LOCALAPPDATA%\dxcache",
+            r"%TEMP%\dxcache",
             r"C:\a\..\b",
             r"C:\a\.\b",
             "C:\\a\0b",

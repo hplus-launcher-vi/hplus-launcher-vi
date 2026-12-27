@@ -4,7 +4,7 @@ Supply your own legally obtained Xbox Series (GDK) title directory, including it
 
 ## 1. Prerequisites & Folder Layout
 
-Download `larp-more-better-v0.6.0-universal.zip` from [Releases](releases.md). Extract it into a new folder. The package has this layout.
+Download `hplus-launcher-vi-v0.6.0-universal.zip` from [Releases](releases.md). Extract it into a new folder. The package has this layout.
 
 ```text
 Larp\
@@ -86,7 +86,7 @@ Right after the counter reaches 100%, the title lands on its idle screen, which 
 ## 3. Updating and moving the cache
 
 - **Upgrading from v0.5.x.** Extract the new package into a fresh folder. Copy `data\`, `game-dir.txt`, `options.ini`, `bindings.ini` and `env.ini`. Leave `cache-w5-experimental\` behind.
-- **Shader and pipeline files.** The launcher uses `%LOCALAPPDATA%\larp-epoch3-frontier\cache-v06\` or an install-local `cache-v06\`. The four packfiles are `shaders.data`, `shaders.index`, `blobs.data` and `blobs.index`. Native Windows pipeline entries are scoped by adapter and driver. Set `LARP_PIPELINE_CACHE_DIR` in `env.ini` to move the compiled pipeline cache.
+- **Shader and pipeline files.** The launcher uses the install-local `cache-v06\` folder. The four packfiles are `shaders.data`, `shaders.index`, `blobs.data` and `blobs.index`. Native Windows pipeline entries are scoped by adapter and driver. Set `LARP_PIPELINE_CACHE_DIR` in `env.ini` to move the compiled pipeline cache.
 - **Saves.** The cache and `data\` are separate. Copy both save directories as described below.
 
 ## 4. Migrating Saves Between Installations

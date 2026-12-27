@@ -5,8 +5,8 @@
 //!   an external MFG Unlocker DLL (`winmm.dll` or `MFGUnlocker.dll`) before the D3D12 device or
 //!   Streamline initializes when present (picking Streamline automatically if external proxy +
 //!   Streamline files exist on RTX 30/20-series GPUs via `fg_choice`).
-//! - Built-in `mods\` loader: loads every `.dll` / `.asi` in `<larp-root>\mods`, `<exe-dir>\mods`,
-//!   and `%LOCALAPPDATA%\larp\mods` (deduplicated by filename). Set `LARP_NO_MODS=1` to disable.
+//! - Built-in `mods\` loader: loads every `.dll` / `.asi` in `<larp-root>\mods` and
+//!   `<exe-dir>\mods` (deduplicated by filename). Set `LARP_NO_MODS=1` to disable.
 //!   Non-proxy `.dll` and `.asi` plugins load after the title image is ready. When an optional
 //!   delegated plugin host (`LARP_PLUGIN_HOST=<dll>`) loads successfully, it owns neighboring
 //!   `.asi` plugins; if the host fails to load, larp still tries those plugins itself.
@@ -192,7 +192,7 @@ fn sm86_requested(flag: Option<&str>, explicit_dll: bool) -> bool {
     }
 }
 
-fn sm86_candidates(explicit: Option<PathBuf>, exe: Option<&Path>, local: Option<&Path>) -> Vec<PathBuf> {
+fn sm86_candidates(explicit: Option<PathBuf>, exe: Option<&Path>) -> Vec<PathBuf> {
     if let Some(explicit) = explicit {
         return vec![explicit];
     }
@@ -201,7 +201,6 @@ fn sm86_candidates(explicit: Option<PathBuf>, exe: Option<&Path>, local: Option<
         exe_dir.map(|dir| dir.join("sm86")),
         exe_dir.map(|dir| dir.join("bin").join("sm86")),
         exe_dir.and_then(Path::parent).map(|root| root.join("bin").join("sm86")),
-        local.map(|dir| dir.join("larp").join("sm86")),
     ]
     .into_iter()
     .flatten()
@@ -225,8 +224,7 @@ fn load_sm86() -> bool {
         return false;
     }
     let exe = std::env::current_exe().ok();
-    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
-    if !load_sm86_from(&sm86_candidates(explicit, exe.as_deref(), local.as_deref())) {
+    if !load_sm86_from(&sm86_candidates(explicit, exe.as_deref())) {
         return false;
     }
     let backend_named = std::env::var("LARP_FG_BACKEND").is_ok_and(|value| !value.trim().is_empty());
@@ -298,10 +296,6 @@ fn mfg_candidates() -> Vec<PathBuf> {
                 dirs.push(root.join("mfg"));
             }
         }
-    }
-    if let Some(local) = std::env::var_os("LOCALAPPDATA").map(PathBuf::from) {
-        dirs.push(local.join("larp").join("mfg"));
-        dirs.push(local.join("larp").join("mfg-unlocker"));
     }
     let mut candidates: Vec<PathBuf> = dirs
         .into_iter()
@@ -884,11 +878,6 @@ fn plan_installed_mods() -> ModPlan {
             }
         }
     }
-    if let Some(local) = std::env::var_os("LOCALAPPDATA")
-        && let Some(files) = read_dir_mods(PathBuf::from(local).join("larp").join("mods"))
-    {
-        folders.push(files);
-    }
     plan_mods(folders)
 }
 
@@ -1019,13 +1008,11 @@ mod sm86_tests {
     #[test]
     fn the_native_and_hosted_installs_find_the_same_proxy_in_a_fixed_order() {
         let root = Path::new("install");
-        let local = Path::new("local");
-        let found = |exe: &Path| sm86_candidates(None, Some(exe), Some(local));
+        let found = |exe: &Path| sm86_candidates(None, Some(exe));
         let installed = root.join("bin").join("sm86").join("version.dll");
-        let fallback = local.join("larp").join("sm86").join("version.dll");
         let native = found(&root.join("game.exe"));
         assert_eq!(native[..2], [root.join("sm86").join("version.dll"), installed.clone()]);
-        assert_eq!(native.last(), Some(&fallback));
+        assert_eq!(native.len(), 3);
         let hosted = found(&root.join("bin").join("larp.exe"));
         assert_eq!(
             hosted,
@@ -1033,12 +1020,11 @@ mod sm86_tests {
                 installed.clone(),
                 root.join("bin").join("bin").join("sm86").join("version.dll"),
                 installed,
-                fallback,
             ]
         );
         let explicit = PathBuf::from("custom.dll");
-        assert_eq!(sm86_candidates(Some(explicit.clone()), Some(&root.join("game.exe")), Some(local)), [explicit]);
-        assert!(sm86_candidates(None, None, None).is_empty());
+        assert_eq!(sm86_candidates(Some(explicit.clone()), Some(&root.join("game.exe"))), [explicit]);
+        assert!(sm86_candidates(None, None).is_empty());
     }
 
     #[test]
@@ -1155,13 +1141,10 @@ mod clean_launch_tests {
     fn start(case: &str) {
         use larp_hle::settings::lmb_config;
         let dir = std::env::temp_dir().join(format!("larp-clean-launch-{}", std::process::id()));
-        let mods = dir.join("larp").join("mods");
-        std::fs::create_dir_all(&mods).unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
         let system = PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32").join("version.dll");
         let proxy = dir.join("version.dll");
         std::fs::copy(&system, &proxy).unwrap();
-        std::fs::copy(&system, mods.join("example.dll")).unwrap();
-        unsafe { std::env::set_var("LOCALAPPDATA", &dir) };
         let dll = proxy.display();
         let overrides = match case {
             "clean_restored" => format!("LARP_NO_MODS = '0'\nLARP_SM86_FG = '1'\nLARP_MFG_UNLOCKER = '1'\nLARP_SM86_FG_DLL = '{dll}'\nLARP_MFG_UNLOCKER_DLL = '{dll}'\n"),
@@ -1183,7 +1166,6 @@ mod clean_launch_tests {
         assert_eq!(std::env::var("LARP_AUDIO_RING_8").as_deref() == Ok("0"), is_clamped, "only the saved clamp turns the audio ring off");
         if case == "modded" {
             assert!(larp_hle::mfg::sm86_loaded(), "the named proxy loads without a clean launch");
-            assert!(planned, "the installed mod is found without a clean launch");
         } else {
             for (var, value) in CLEAN_LAUNCH_ENV {
                 assert_eq!(std::env::var(var).ok().as_deref(), value, "{var}");

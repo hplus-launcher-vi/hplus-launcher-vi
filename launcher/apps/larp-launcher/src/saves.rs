@@ -170,23 +170,21 @@ fn push_candidate(
     }
 }
 
-/// Discover save sources across sibling LMB/runner installs (`../larp-*`, etc.),
-/// `%LOCALAPPDATA%`, and caller-supplied extra folders or `.zip` archives.
+/// Discover save sources across sibling installs (`../...`),
+/// and caller-supplied extra folders or `.zip` archives.
 /// Strictly deduplicates NTFS junctions and symlinks and excludes `root`'s own active saves.
 pub fn discover_save_sources(
     root: &Path,
     title_id: &str,
     extra_roots: &[PathBuf],
 ) -> Result<Vec<SaveSource>> {
-    let local = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
-    discover_save_sources_in(root, title_id, extra_roots, local.as_deref())
+    discover_save_sources_in(root, title_id, extra_roots)
 }
 
 fn discover_save_sources_in(
     root: &Path,
     title_id: &str,
     extra_roots: &[PathBuf],
-    local: Option<&Path>,
 ) -> Result<Vec<SaveSource>> {
     let mut seen = BTreeSet::new();
     // Exclude active save folder (and its canonical target) from discovery results
@@ -247,26 +245,7 @@ fn discover_save_sources_in(
         }
     }
 
-    // 2. %LOCALAPPDATA% known runner locations
-    if let Some(local) = local {
-        for sub in [
-            "larp",
-            "larp-more-better",
-            "LarpMoreBetter",
-            "larp-epoch3-frontier",
-            "larp-vodka",
-            "Dilih",
-        ] {
-            collect_runner_saves(
-                &local.join(sub),
-                format!("AppData ({sub})"),
-                &mut seen,
-                &mut out,
-            );
-        }
-    }
-
-    // 3. Explicit user-chosen folders or .zip archives
+    // 2. Explicit user-chosen folders or .zip archives
     for extra in extra_roots {
         let label = extra
             .file_name()
@@ -978,7 +957,7 @@ mod tests {
     }
 
     fn old_install(dir: &Path, title_dir: &str) -> Result<PathBuf> {
-        let old = dir.join("LarpMoreBetter-v0.6.3");
+        let old = dir.join("hplus-launcher-vi-v0.6.3");
         seed(&old.join("data").join(title_dir).join("saves"))?;
         fs::create_dir_all(old.join("bin"))?;
         fs::write(old.join("bin/larp.exe"), b"runner")?;
@@ -1146,25 +1125,14 @@ mod tests {
     }
 
     #[test]
-    fn appdata_larp_saves_from_an_earlier_boot_are_discovered() -> Result<()> {
+    fn saves_outside_the_install_folder_are_not_discovered_automatically() -> Result<()> {
         let d = tempfile::tempdir()?;
         let root = fresh_root(d.path(), "lmb-v070")?;
         let local = d.path().join("AppData/Local");
         seed(&local.join("larp/data").join(TID).join("saves"))?;
         seed(&local.join("unrelated/data").join(TID).join("saves"))?;
 
-        assert!(discover_save_sources_in(&root, TID, &[], None)?.is_empty());
-        let found = discover_save_sources_in(&root, TID, &[], Some(&local))?;
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].label, "AppData (larp)");
-        assert_eq!(found[0].slot_count, 2);
-        assert_eq!(
-            found[0].path,
-            local.join("larp/data").join(TID).join("saves")
-        );
-
-        import_saves(&root, TID, &found[0].path, true)?;
-        assert_eq!(files(&root.join("data"))?, seeded(TID));
+        assert!(discover_save_sources_in(&root, TID, &[])?.is_empty());
         Ok(())
     }
 
